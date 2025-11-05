@@ -1,4 +1,4 @@
-# FS Dev Test
+# Connect Sphere
 
 ## Como rodar
 - Requisitos: Node 18+, npm

@@ -57,7 +57,6 @@ model Application {
   // Invite: lado não-definidor da relação one-to-one (Invite terá a FK única)
   invite Invite?
 
-  // Opposite relation for Member.application (resolve o erro de "missing opposite relation")
   members Member[]
 
   @@index([email])
@@ -68,7 +67,7 @@ model Invite {
   id    String @id @default(uuid())
   token String @unique
 
-  // Invite guarda a FK para Application e a marca como única -> one-to-one
+  // Invite guarda a FK para Application e a marca como única
   application   Application? @relation(fields: [applicationId], references: [id])
   applicationId String?      @unique
 
@@ -86,7 +85,7 @@ model Member {
   status   MemberStatus @default(ACTIVE)
   joinedAt DateTime     @default(now())
 
-  // FK para Application (definidor da relação)
+  // FK para Application
   application   Application? @relation(fields: [applicationId], references: [id])
   applicationId String?
 
