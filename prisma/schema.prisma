@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum ApplicationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum MemberStatus {
+  ACTIVE
+  INACTIVE
+  PENDING
+}
+
+enum ReferralStatus {
+  NEW
+  IN_CONTACT
+  CLOSED
+  REJECTED
+}
+
+enum PresenceStatus {
+  PRESENT
+  ABSENT
+}
+
+enum TransactionStatus {
+  PENDING
+  PAID
+  OVERDUE
+}
+
+enum OneOnOneStatus {
+  SCHEDULED
+  DONE
+  CANCELLED
+}
+
+model Application {
+  id        String            @id @default(uuid())
+  name      String
+  email     String
+  phone     String?
+  company   String?
+  message   String?
+  status    ApplicationStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  // Invite: lado não-definidor da relação one-to-one (Invite terá a FK única)
+  invite Invite?
+
+  // Opposite relation for Member.application (resolve o erro de "missing opposite relation")
+  members Member[]
+
+  @@index([email])
+  @@index([status])
+}
+
+model Invite {
+  id    String @id @default(uuid())
+  token String @unique
+
+  // Invite guarda a FK para Application e a marca como única -> one-to-one
+  application   Application? @relation(fields: [applicationId], references: [id])
+  applicationId String?      @unique
+
+  used      Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Member {
+  id       String       @id @default(uuid())
+  name     String
+  email    String       @unique
+  phone    String?
+  company  String?
+  status   MemberStatus @default(ACTIVE)
+  joinedAt DateTime     @default(now())
+
+  // FK para Application (definidor da relação)
+  application   Application? @relation(fields: [applicationId], references: [id])
+  applicationId String?
+
+  sentReferrals     Referral[]        @relation("sent")
+  receivedReferrals Referral[]        @relation("received")
+  announcements     Announcement[]
+  presences         Presence[]
+  transactions      Transaction[]
+  oneOnOneA         OneOnOneMeeting[] @relation("memberA")
+  oneOnOneB         OneOnOneMeeting[] @relation("memberB")
+
+  @@index([email])
+}
+
+model Referral {
+  id           String         @id @default(uuid())
+  fromMember   Member         @relation("sent", fields: [fromMemberId], references: [id])
+  fromMemberId String
+  toMember     Member         @relation("received", fields: [toMemberId], references: [id])
+  toMemberId   String
+  contact      String
+  description  String
+  status       ReferralStatus @default(NEW)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model Announcement {
+  id          String    @id @default(uuid())
+  title       String
+  body        String
+  author      Member    @relation(fields: [authorId], references: [id])
+  authorId    String
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model Meeting {
+  id        String     @id @default(uuid())
+  title     String
+  date      DateTime
+  location  String?
+  notes     String?
+  presences Presence[]
+  createdAt DateTime   @default(now())
+}
+
+model Presence {
+  id        String         @id @default(uuid())
+  meeting   Meeting        @relation(fields: [meetingId], references: [id])
+  meetingId String
+  member    Member         @relation(fields: [memberId], references: [id])
+  memberId  String
+  status    PresenceStatus
+  checkedAt DateTime       @default(now())
+}
+
+model Transaction {
+  id        String            @id @default(uuid())
+  member    Member            @relation(fields: [memberId], references: [id])
+  memberId  String
+  amount    Float
+  dueDate   DateTime
+  paidAt    DateTime?
+  status    TransactionStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+}
+
+model OneOnOneMeeting {
+  id          String         @id @default(uuid())
+  memberA     Member         @relation("memberA", fields: [memberAId], references: [id])
+  memberAId   String
+  memberB     Member         @relation("memberB", fields: [memberBId], references: [id])
+  memberBId   String
+  scheduledAt DateTime
+  notes       String?
+  status      OneOnOneStatus @default(SCHEDULED)
+  createdAt   DateTime       @default(now())
+}
