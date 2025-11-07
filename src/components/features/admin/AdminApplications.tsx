@@ -113,21 +113,36 @@ export default function AdminApplications() {
                     {it.status === "REJECTED" && <Badge>Recusada</Badge>}
                   </td>
                   <td className="p-3">
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        onClick={() => decide(it.id, "accept")}
-                        disabled={!isPending || isBusy}
-                      >
-                        {isBusy && isPending ? "Aplicando..." : "Aprovar"}
-                      </Button>
-                      <Button
-                        onClick={() => decide(it.id, "reject")}
-                        variant="secondary"
-                        disabled={!isPending || isBusy}
-                      >
-                        {isBusy && isPending ? "Aplicando..." : "Recusar"}
-                      </Button>
-                    </div>
+                    {isPending ? (
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          onClick={() => decide(it.id, "accept")}
+                          disabled={isBusy}
+                        >
+                          {isBusy ? "Aplicando..." : "Aprovar"}
+                        </Button>
+                        <Button
+                          onClick={() => decide(it.id, "reject")}
+                          variant="secondary"
+                          disabled={isBusy}
+                        >
+                          {isBusy ? "Aplicando..." : "Recusar"}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex">
+                        {it.status === "ACCEPTED" && (
+                          <div className="flex justify-center w-full">
+                            <Badge variant="success">Aprovada</Badge>
+                          </div>
+                        )}
+                        {it.status === "REJECTED" && (
+                          <div className="flex justify-center w-full">
+                            <Badge>Recusada</Badge>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </td>
                 </tr>
               );
