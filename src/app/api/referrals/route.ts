@@ -26,18 +26,21 @@ async function getCurrentMember(headersIn: Headers) {
 
 export async function GET(req: Request) {
   try {
-    const member = await getCurrentMember(req.headers);
-    if (!member) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    const me = await getCurrentMember(req.headers);
+    if (!me) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
     const url = new URL(req.url);
     const box = (url.searchParams.get("box") || "sent") as "sent" | "received";
 
-    const where = box === "sent" ? { fromMemberId: member.id } : { toMemberId: member.id };
+    const where = box === "sent" ? { fromMemberId: me.id } : { toMemberId: me.id };
 
     const referrals = await prisma.referral.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      select: { id: true, contact: true, description: true, status: true, createdAt: true },
+      include:
+        box === "sent"
+          ? { toMember: { select: { name: true, company: true } } }
+          : { fromMember: { select: { name: true, company: true } } },
     });
 
     return NextResponse.json({ referrals });

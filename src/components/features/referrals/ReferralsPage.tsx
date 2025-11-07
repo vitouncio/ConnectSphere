@@ -13,6 +13,8 @@ type Referral = {
   description: string;
   status: "NEW" | "IN_CONTACT" | "CLOSED" | "REJECTED";
   createdAt?: string;
+  toMember?: { name: string | null; company: string | null };
+  fromMember?: { name: string | null; company: string | null };
 };
 
 const STATUS_LABEL: Record<Referral["status"], string> = {
@@ -86,28 +88,35 @@ export default function ReferralsPage() {
       {!loading && !error && (
         <div className="space-y-3">
           {items.length === 0 && <p className="text-zinc-400">Nenhuma indicação.</p>}
-          {items.map((ref) => (
-            <div key={ref.id} className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-4">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="space-y-1">
-                  <p className="font-medium">{ref.contact || "Contato não informado"}</p>
-                  <p className="text-sm text-zinc-400">{ref.description || "-"}</p>
+          {items.map((ref) => {
+            const peer = box === "sent" ? ref.toMember : ref.fromMember;
+            const title = peer
+              ? `${peer.name || "Sem nome"}${peer.company ? ` • ${peer.company}` : ""}`
+              : ref.contact || "Contato não informado";
+
+            return (
+              <div key={ref.id} className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-4">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1">
+                    <p className="font-medium">{title}</p>
+                    <p className="text-sm text-zinc-400">{ref.description || "-"}</p>
+                  </div>
+                  <Badge>{STATUS_LABEL[ref.status]}</Badge>
                 </div>
-                <Badge>{STATUS_LABEL[ref.status]}</Badge>
+                <div className="mt-3 max-w-xs">
+                  <Select
+                    value={ref.status}
+                    onChange={(e) => updateStatus(ref.id, e.target.value as Referral["status"])}
+                  >
+                    <option value="NEW">Nova</option>
+                    <option value="IN_CONTACT">Em Contato</option>
+                    <option value="CLOSED">Fechada</option>
+                    <option value="REJECTED">Recusada</option>
+                  </Select>
+                </div>
               </div>
-              <div className="mt-3 max-w-xs">
-                <Select
-                  value={ref.status}
-                  onChange={(e) => updateStatus(ref.id, e.target.value as Referral["status"])}
-                >
-                  <option value="NEW">Nova</option>
-                  <option value="IN_CONTACT">Em Contato</option>
-                  <option value="CLOSED">Fechada</option>
-                  <option value="REJECTED">Recusada</option>
-                </Select>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
