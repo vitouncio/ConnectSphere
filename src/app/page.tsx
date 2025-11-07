@@ -1,40 +1,49 @@
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 
-export default function HomePage() {
-  return (
-    <div className="space-y-12">
-      <section className="space-y-3 text-center">
-        <h1 className="text-3xl font-semibold tracking-tight">ConnectSphere</h1>
-        <p className="text-zinc-400">
-          Conectando profissionais para gerar negócios através de networking inteligente.
-        </p>
-        <div className="mt-4 flex items-center justify-center gap-3">
-          <Link
-            href="/application"
-            className="rounded-md bg-emerald-600 px-4 py-2 text-white transition hover:bg-emerald-500"
-          >
-            Enviar solicitação
-          </Link>
-          <Link
-            href="/token-validation"
-            className="rounded-md border border-emerald-700 px-4 py-2 text-emerald-300 transition hover:bg-emerald-900/20"
-          >
-            Validar token
-          </Link>
-        </div>
-      </section>
+export default async function HomePage() {
+  const h = await headers();
+  const session = await auth.api.getSession({ headers: h }).catch(() => null);
+  const userId =
+    (session as any)?.session?.userId ||
+    (session as any)?.user?.id ||
+    undefined;
 
-      <section className="text-center">
-        <h2 className="text-xl font-semibold">Já sou membro</h2>
-        <p className="text-sm text-zinc-400">
-          Acesse sua conta para visualizar seu painel e funcionalidades.
-        </p>
-        <div className="mt-3">
-          <Link href="/auth/signin" className="text-emerald-400 hover:underline">
-            Ir para login
-          </Link>
-        </div>
-      </section>
-    </div>
+  if (userId) {
+    const user = await prisma.user.findUnique({
+      where: { id: String(userId) },
+      select: { role: true },
+    });
+    if (user?.role === "ADMIN" || user?.role === "MEMBER") redirect("/home");
+    return;
+  }
+
+  // Conteúdo público (visitante não logado)
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-16">
+      <h1 className="mb-4 text-3xl font-semibold">ConnectSphere</h1>
+      <p className="text-zinc-400">
+        Plataforma de gestão para grupos de networking. Faça sua solicitação de
+        participação para começar.
+      </p>
+
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link
+          href="/application"
+          className="rounded-md bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-500"
+        >
+          Enviar solicitação
+        </Link>
+        <Link
+          href="/token-validation"
+          className="rounded-md border border-zinc-700 px-4 py-2 text-zinc-100 hover:bg-zinc-800"
+        >
+          Validar token
+        </Link>
+      </div>
+    </main>
   );
 }

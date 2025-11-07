@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export default async function ReferralsLayout({ children }: { children: ReactNode }) {
-  const h = headers();
+  const h = await headers(); // Next 16: precisa de await
   const session = await auth.api.getSession({ headers: h }).catch(() => null);
 
   const userId =
@@ -14,7 +14,7 @@ export default async function ReferralsLayout({ children }: { children: ReactNod
     undefined;
 
   if (!userId) {
-    redirect("/auth/signin?callbackUrl=/home");
+    redirect("/auth/signin?callbackUrl=/referrals");
   }
 
   const user = await prisma.user.findUnique({
@@ -23,7 +23,7 @@ export default async function ReferralsLayout({ children }: { children: ReactNod
   });
 
   if (user?.role === "ADMIN") {
-    redirect("/home");
+    redirect("/admin/dashboard");
   }
 
   return <>{children}</>;

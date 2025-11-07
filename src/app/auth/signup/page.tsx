@@ -5,16 +5,18 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 
 export default async function SignUpPage() {
-  const userSession = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const h = await headers();
+  const session = await auth.api.getSession({ headers: h }).catch(() => null);
+  const userId =
+    (session as any)?.session?.userId ||
+    (session as any)?.user?.id ||
+    undefined;
 
-  if (userSession) {
-    const member = await prisma.member.findFirst({
-      where: { userId: userSession.session.userId },
-      select: { id: true },
-    });
-    if (member) {
-      redirect("/home");
-    }
+  if (userId) {
+    const user = await prisma.user.findUnique({ where: { id: String(userId) }, select: { role: true } });
+    if (user?.role === "ADMIN" || user?.role === "MEMBER") redirect("/home");
+        
+        return
   }
 
   return (

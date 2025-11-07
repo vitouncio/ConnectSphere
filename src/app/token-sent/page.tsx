@@ -1,6 +1,26 @@
 import Link from "next/link";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
-export default function AplicacaoEnviadaPage() {
+export default async function AplicacaoEnviadaPage() {
+  const h = await headers();
+  const session = await auth.api.getSession({ headers: h }).catch(() => null);
+  const userId =
+    (session as any)?.session?.userId ||
+    (session as any)?.user?.id ||
+    undefined;
+
+  if (userId) {
+    const user = await prisma.user.findUnique({
+      where: { id: String(userId) },
+      select: { role: true },
+    });
+    if (user?.role === "ADMIN" || user?.role === "MEMBER") redirect("/home");
+    redirect("/home");
+  }
+
   return (
     <div className="space-y-4 rounded-lg border border-zinc-800 bg-zinc-900/50 p-6">
       <h1 className="text-2xl font-semibold">Obrigado pela sua intenção!</h1>
