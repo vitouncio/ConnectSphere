@@ -26,23 +26,6 @@ enum ReferralStatus {
   REJECTED
 }
 
-enum PresenceStatus {
-  PRESENT
-  ABSENT
-}
-
-enum TransactionStatus {
-  PENDING
-  PAID
-  OVERDUE
-}
-
-enum OneOnOneStatus {
-  SCHEDULED
-  DONE
-  CANCELLED
-}
-
 enum Role {
   ADMIN
   MEMBER
@@ -60,9 +43,7 @@ model Application {
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 
-  // Invite: lado não-definidor da relação one-to-one (Invite terá a FK única)
-  invite Invite?
-
+  invite  Invite?
   members Member[]
 
   @@index([email])
@@ -73,7 +54,6 @@ model Invite {
   id    String @id @default(uuid())
   token String @unique
 
-  // Invite guarda a FK para Application e a marca como única
   application   Application? @relation(fields: [applicationId], references: [id])
   applicationId String?      @unique
 
@@ -91,21 +71,14 @@ model Member {
   status   MemberStatus @default(ACTIVE)
   joinedAt DateTime     @default(now())
 
-  //origem do convite
   application   Application? @relation(fields: [applicationId], references: [id])
   applicationId String?
 
-  //mapear sessão -> membro.
   userId String? @unique
   user   User?   @relation(fields: [userId], references: [id])
 
-  sentReferrals     Referral[]        @relation("sent")
-  receivedReferrals Referral[]        @relation("received")
-  announcements     Announcement[]
-  presences         Presence[]
-  transactions      Transaction[]
-  oneOnOneA         OneOnOneMeeting[] @relation("memberA")
-  oneOnOneB         OneOnOneMeeting[] @relation("memberB")
+  sentReferrals     Referral[] @relation("sent")
+  receivedReferrals Referral[] @relation("received")
 
   @@index([email])
 }
@@ -123,59 +96,6 @@ model Referral {
   updatedAt    DateTime       @updatedAt
 }
 
-model Announcement {
-  id          String    @id @default(uuid())
-  title       String
-  body        String
-  author      Member    @relation(fields: [authorId], references: [id])
-  authorId    String
-  publishedAt DateTime?
-  createdAt   DateTime  @default(now())
-}
-
-model Meeting {
-  id        String     @id @default(uuid())
-  title     String
-  date      DateTime
-  location  String?
-  notes     String?
-  presences Presence[]
-  createdAt DateTime   @default(now())
-}
-
-model Presence {
-  id        String         @id @default(uuid())
-  meeting   Meeting        @relation(fields: [meetingId], references: [id])
-  meetingId String
-  member    Member         @relation(fields: [memberId], references: [id])
-  memberId  String
-  status    PresenceStatus
-  checkedAt DateTime       @default(now())
-}
-
-model Transaction {
-  id        String            @id @default(uuid())
-  member    Member            @relation(fields: [memberId], references: [id])
-  memberId  String
-  amount    Float
-  dueDate   DateTime
-  paidAt    DateTime?
-  status    TransactionStatus @default(PENDING)
-  createdAt DateTime          @default(now())
-}
-
-model OneOnOneMeeting {
-  id          String         @id @default(uuid())
-  memberA     Member         @relation("memberA", fields: [memberAId], references: [id])
-  memberAId   String
-  memberB     Member         @relation("memberB", fields: [memberBId], references: [id])
-  memberBId   String
-  scheduledAt DateTime
-  notes       String?
-  status      OneOnOneStatus @default(SCHEDULED)
-  createdAt   DateTime       @default(now())
-}
-
 model User {
   id            String    @id
   name          String
@@ -188,7 +108,6 @@ model User {
   accounts      Account[]
   role          Role      @default(MEMBER)
 
-  // back-rel da relação 1–1 com Member
   member        Member?
 
   @@unique([email])
