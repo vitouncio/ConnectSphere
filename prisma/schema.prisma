@@ -29,7 +29,6 @@ enum ReferralStatus {
 enum Role {
   ADMIN
   MEMBER
-  VISITOR
 }
 
 model Application {
