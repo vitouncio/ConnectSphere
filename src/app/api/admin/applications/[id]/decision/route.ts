@@ -1,65 +1,70 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { ApplicationStatus } from "@prisma/client";
-import { randomBytes } from "crypto";
+import { auth } from "@/lib/auth";
+import { randomBytes } from "crypto"; // + importar
 
-function isAdmin(req: Request) {
-  const configured = process.env.ADMIN_KEY || "";
-  const fromHeader = req.headers.get("x-admin-key") || "";
-  return configured && fromHeader === configured;
+async function isAdmin(headersIn: Headers) {
+  const session = await auth.api.getSession({ headers: headersIn }).catch(() => null);
+  const userId =
+    (session as any)?.session?.userId ||
+    (session as any)?.user?.id ||
+    undefined;
+  if (!userId) return false;
+  const user = await prisma.user.findUnique({ where: { id: String(userId) }, select: { role: true } });
+  return user?.role === "ADMIN";
 }
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
-    if (!isAdmin(req)) {
-      return NextResponse.json({ error: "não autorizado" }, { status: 401 });
+    const ok = await isAdmin(req.headers);
+    if (!ok) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+    const { id } = await ctx.params;
+    if (!id) return NextResponse.json({ error: "missing_id" }, { status: 400 });
+
+    const body = (await req.json().catch(() => null)) as { action?: "accept" | "reject" } | null;
+    const action = body?.action;
+    if (action !== "accept" && action !== "reject") {
+      return NextResponse.json({ error: "invalid_action" }, { status: 400 });
     }
 
-    const id = params.id;
-    const { action } = await req.json();
-
-    const application = await prisma.application.findUnique({ where: { id } });
-    if (!application) {
-      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    const app = await prisma.application.findUnique({ where: { id }, select: { id: true, status: true } });
+    if (!app) return NextResponse.json({ error: "not_found" }, { status: 404 });
+    if (app.status !== "PENDING") {
+      return NextResponse.json({ error: "already_decided" }, { status: 400 });
     }
 
-    if (action === "reject") {
-      const updated = await prisma.application.update({
-        where: { id },
-        data: { status: ApplicationStatus.REJECTED },
-      });
-      return NextResponse.json({ application: updated });
-    }
+    const updated = await prisma.application.update({
+      where: { id },
+      data: { status: action === "accept" ? "ACCEPTED" : "REJECTED" },
+      select: { id: true, status: true },
+    });
 
-    if (action === "accept") {
-      const updated = await prisma.application.update({
-        where: { id },
-        data: { status: ApplicationStatus.ACCEPTED },
-      });
-
-      const token = randomBytes(16).toString("hex");
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-      const invite = await prisma.invite.upsert({
-        where: { applicationId: id },
-        update: { token, expiresAt, used: false },
-        create: {
-          token,
-          expiresAt,
-          application: { connect: { id } },
-        },
+    // >>> gerar/registrar token quando aprovar
+    if (updated.status === "ACCEPTED") {
+      const now = new Date();
+      const existing = await prisma.invite.findFirst({
+        where: { applicationId: id, used: false, expiresAt: { gt: now } },
+        select: { id: true, token: true },
       });
 
-      const base = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
-      const link = `${base}/invite?token=${token}`;
-      console.log(`INVITE LINK (simulado): ${link}`);
+      let token = existing?.token;
+      if (!token) {
+        token = randomBytes(32).toString("hex"); // 64 chars
+        const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7); // 7 dias
+        await prisma.invite.create({
+          data: { token, applicationId: id, used: false, expiresAt },
+          select: { id: true },
+        });
+      }
 
-      return NextResponse.json({ application: updated, invite });
+      console.log(`\n-------------------------\n[ADMIN] Convite gerado para application:\n ${token}\n------------------\n`);
     }
+    // <<<
 
-    return NextResponse.json({ error: "invalid_action" }, { status: 400 });
+    return NextResponse.json({ ok: true, application: updated });
   } catch (err) {
-    console.error("PATCH /api/admin/applications/:id/decision error:", err);
+    console.error("POST /api/admin/applications/[id]/decision error:", err);
     return NextResponse.json({ error: "internal_error" }, { status: 500 });
   }
 }
