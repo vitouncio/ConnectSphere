@@ -10,29 +10,18 @@ async function ensureAdminUser() {
 
   if (!user) {
     await auth.api.signUpEmail({
-      body: {
-        email: adminEmail,
-        name: adminName,
-        password: adminPassword,
-      },
+      body: { email: adminEmail, name: adminName, password: adminPassword },
     });
     user = await prisma.user.findUnique({ where: { email: adminEmail } });
   }
 
-  if (!user) {
-    throw new Error("Falha ao criar localizar usuário admin.");
-  }
+  if (!user) throw new Error("Falha ao criar localizar usuário admin.");
 
   if (user.role !== "ADMIN") {
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { role: "ADMIN" },
-    });
+    await prisma.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
   }
 
-  const existingMember = await prisma.member.findUnique({
-    where: { userId: user.id },
-  });
+  const existingMember = await prisma.member.findUnique({ where: { userId: user.id } });
 
   if (!existingMember) {
     const byEmail = await prisma.member.findUnique({ where: { email: adminEmail } });
@@ -43,12 +32,7 @@ async function ensureAdminUser() {
       });
     } else if (!byEmail) {
       await prisma.member.create({
-        data: {
-          userId: user.id,
-            name: user.name || adminEmail,
-          email: adminEmail,
-          status: "ACTIVE",
-        },
+        data: { userId: user.id, name: user.name || adminEmail, email: adminEmail, status: "ACTIVE" },
       });
     }
   }
@@ -56,8 +40,66 @@ async function ensureAdminUser() {
   console.log("Admin seed concluído.");
 }
 
+async function ensureMemberUser(params: {
+  email: string;
+  name: string;
+  password: string;
+  company?: string | null;
+}) {
+  const { email, name, password, company = null } = params;
+
+  let user = await prisma.user.findUnique({ where: { email } });
+  if (!user) {
+    await auth.api.signUpEmail({ body: { email, name, password } });
+    user = await prisma.user.findUnique({ where: { email } });
+  }
+  if (!user) throw new Error(`Falha ao criar/obter usuário ${email}`);
+
+  if (user.role !== "ADMIN" && user.role !== "MEMBER") {
+    await prisma.user.update({ where: { id: user.id }, data: { role: "MEMBER" } });
+  }
+
+  // Vincula/Cria Member
+  const existingMember = await prisma.member.findUnique({ where: { userId: user.id } });
+  if (!existingMember) {
+    const byEmail = await prisma.member.findUnique({ where: { email } });
+    if (byEmail && !byEmail.userId) {
+      await prisma.member.update({
+        where: { id: byEmail.id },
+        data: { userId: user.id, name: byEmail.name || name, company: byEmail.company ?? company ?? undefined },
+      });
+    } else if (!byEmail) {
+      await prisma.member.create({
+        data: {
+          userId: user.id,
+          name,
+          email,
+          company: company ?? undefined,
+          status: "ACTIVE",
+        },
+      });
+    }
+  }
+
+  console.log(`Member seed OK: ${email}`);
+}
+
 export async function main() {
   await ensureAdminUser();
+
+  await ensureMemberUser({
+    email: "alice@connectsphere.local",
+    name: "Alice Andrade",
+    password: "member123",
+    company: "ACME Ltda",
+  });
+
+  await ensureMemberUser({
+    email: "bruno@connectsphere.local",
+    name: "Bruno Barros",
+    password: "member123",
+    company: "Globex Corp",
+  });
 }
 
 main().catch((e) => {
